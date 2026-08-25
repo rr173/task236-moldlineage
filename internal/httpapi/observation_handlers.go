@@ -27,11 +27,7 @@ func (s *Server) handleObservations(w http.ResponseWriter, r *http.Request) {
 		}
 		o, err := s.eng.Obs.ImportObservation(body.BatchID, body.Denomination, body.Weight, body.WeightErr, body.Diameter, body.DiameterErr)
 		if err != nil {
-			if err == model.ErrDuplicate {
-				writeError(w, http.StatusConflict, err)
-				return
-			}
-			writeError(w, http.StatusBadRequest, err)
+			writeDomainError(w, err)
 			return
 		}
 		writeJSON(w, http.StatusCreated, o)

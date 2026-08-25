@@ -86,7 +86,7 @@ func (s *Server) handleRelationByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if rerr != nil {
-		writeError(w, http.StatusConflict, rerr)
+		writeDomainError(w, rerr)
 		return
 	}
 	rel, err := s.eng.Lineage.GetRelation(batchID, obsA, obsB)

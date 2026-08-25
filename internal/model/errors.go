@@ -116,3 +116,8 @@ const (
 func (s SnapshotStatus) IsFrozen() bool {
 	return s == SnapshotStatusPublished || s == SnapshotStatusSuperseded
 }
+
+// CanBeParent 表示快照是否还能作为新的草稿快照的父版本。
+func (s SnapshotStatus) CanBeParent() bool {
+	return s == SnapshotStatusDraft
+}

@@ -130,6 +130,26 @@ func PairFeatures(fa, fb []model.CoinFeature, maxDist float64) [][2]model.CoinFe
 	return pairs
 }
 
+// IsOneToOne verifies that an inference result does not reuse either side of a feature pair.
+func IsOneToOne(pairs [][2]model.CoinFeature) bool {
+	left := make(map[int64]struct{}, len(pairs))
+	right := make(map[int64]struct{}, len(pairs))
+	for _, pair := range pairs {
+		if pair[0].ID == 0 || pair[1].ID == 0 {
+			return false
+		}
+		if _, exists := left[pair[0].ID]; exists {
+			return false
+		}
+		if _, exists := right[pair[1].ID]; exists {
+			return false
+		}
+		left[pair[0].ID] = struct{}{}
+		right[pair[1].ID] = struct{}{}
+	}
+	return true
+}
+
 // RankByResidual 按残差升序排序匹配结果（稳定优先）。
 func RankByResidual(ms []model.MatchResult) []model.MatchResult {
 	out := make([]model.MatchResult, len(ms))

@@ -60,6 +60,33 @@ func (s *RelationStore) IncrementMutual(batchID, obsA, obsB int64) (*model.MoldR
 	return s.Get(batchID, a, b)
 }
 
+// ApplyDecision 只允许把候选关系裁决为确认或否决，防止覆盖已冻结决定。
+func (s *RelationStore) ApplyDecision(r *model.MoldRelation) (*model.MoldRelation, error) {
+	if r == nil || !r.Status.IsDecision() || r.Status == model.RelationStatusMutual {
+		return nil, model.ErrInvalid
+	}
+	a, b := ordered(r.ObsA, r.ObsB)
+	var current string
+	if err := s.db.QueryRow(`SELECT status FROM mold_relations WHERE batch_id = ? AND obs_a = ? AND obs_b = ?`, r.BatchID, a, b).Scan(&current); err != nil {
+		if err == sql.ErrNoRows {
+			return nil, model.ErrNotFound
+		}
+		return nil, err
+	}
+	if !model.RelationStatus(current).CanTransitionTo(r.Status) {
+		return nil, model.ErrConflict
+	}
+	_, err := s.db.Exec(
+		`UPDATE mold_relations SET status = ?, score = ?, evidence_count = ?, mutual_count = ?, note = ?, updated_at = ?
+		 WHERE batch_id = ? AND obs_a = ? AND obs_b = ? AND status = ?`,
+		string(r.Status), r.Score, r.EvidenceCount, r.MutualCount, r.Note, time.Now().UTC().Format(time.RFC3339),
+		r.BatchID, a, b, string(model.RelationStatusCandidate))
+	if err != nil {
+		return nil, err
+	}
+	return s.Get(r.BatchID, a, b)
+}
+
 // Get 按 batch+对获取关系。
 func (s *RelationStore) Get(batchID, obsA, obsB int64) (*model.MoldRelation, error) {
 	a, b := ordered(obsA, obsB)

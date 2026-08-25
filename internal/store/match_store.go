@@ -15,6 +15,9 @@ func NewMatchStore(db *sql.DB) *MatchStore { return &MatchStore{db: db} }
 
 // Create 写入一对特征对齐结果；唯一键冲突则忽略。
 func (s *MatchStore) Create(m *model.MatchResult) (*model.MatchResult, error) {
+	if m == nil || m.FeatureA == 0 || m.FeatureB == 0 || m.FeatureA == m.FeatureB {
+		return nil, model.ErrInvalid
+	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	res, err := s.db.Exec(
 		`INSERT OR IGNORE INTO match_results

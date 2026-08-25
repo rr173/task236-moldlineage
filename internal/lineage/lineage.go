@@ -65,7 +65,7 @@ func (s *Service) Confirm(batchID, obsA, obsB int64) error {
 	}
 	r.Status = model.RelationStatusConfirmed
 	r.Score = confirmScore(r.EvidenceCount, r.MutualCount)
-	_, err = s.relations.Upsert(r)
+	_, err = s.relations.ApplyDecision(r)
 	return err
 }
 
@@ -82,7 +82,7 @@ func (s *Service) Reject(batchID, obsA, obsB int64) error {
 		return fmt.Errorf("%w: relation is already decided", model.ErrConflict)
 	}
 	r.Status = model.RelationStatusRejected
-	_, err = s.relations.Upsert(r)
+	_, err = s.relations.ApplyDecision(r)
 	return err
 }
 
@@ -126,7 +126,7 @@ func (s *Service) CreateSnapshot(batchID int64, name string, parentID *int64, re
 		if err != nil {
 			return nil, err
 		}
-		if parent.BatchID != batchID || parent.Status.IsFrozen() {
+		if parent.BatchID != batchID || !parent.Status.CanBeParent() {
 			return nil, fmt.Errorf("%w: invalid snapshot parent", model.ErrConflict)
 		}
 	}
