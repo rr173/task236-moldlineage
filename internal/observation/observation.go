@@ -80,8 +80,8 @@ func (s *Service) ImportObservation(batchID int64, denomination string, weight, 
 	if err != nil {
 		return nil, err
 	}
-	if b.Status == model.BatchStatusSealed && !b.Status.CanImport() {
-		return nil, fmt.Errorf("%w: batch %d is sealed", model.ErrLocked, batchID)
+	if !b.Status.CanImport() {
+		return nil, fmt.Errorf("%w: batch %d is %s", model.ErrLocked, batchID, b.Status)
 	}
 	denomination = strings.TrimSpace(denomination)
 	if denomination == "" {

@@ -33,8 +33,9 @@ func (s BatchStatus) IsTerminal() bool {
 }
 
 // CanImport 表示批次是否仍允许追加观察、特征和比较证据。
+// 封存为不可变终态，冻结证据权重，故拒绝任何新证据写入。
 func (s BatchStatus) CanImport() bool {
-	return true
+	return !s.IsTerminal()
 }
 
 // CanTransitionTo 判断批次状态是否能沿业务生命周期前进。
