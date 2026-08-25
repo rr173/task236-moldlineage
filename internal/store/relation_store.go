@@ -62,7 +62,7 @@ func (s *RelationStore) IncrementMutual(batchID, obsA, obsB int64) (*model.MoldR
 
 // ApplyDecision 只允许把候选关系裁决为确认或否决，防止覆盖已冻结决定。
 func (s *RelationStore) ApplyDecision(r *model.MoldRelation) (*model.MoldRelation, error) {
-	if r == nil || !r.Status.IsDecision() || r.Status == model.RelationStatusMutual {
+	if r == nil || (r.Status != model.RelationStatusConfirmed && r.Status != model.RelationStatusRejected) {
 		return nil, model.ErrInvalid
 	}
 	a, b := ordered(r.ObsA, r.ObsB)

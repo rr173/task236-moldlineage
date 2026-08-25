@@ -60,8 +60,8 @@ func (s *Service) Confirm(batchID, obsA, obsB int64) error {
 	if r.EvidenceCount <= r.MutualCount {
 		return fmt.Errorf("%w: cannot confirm, evidence(%d) <= mutual(%d)", model.ErrConflict, r.EvidenceCount, r.MutualCount)
 	}
-	if r.Status == model.RelationStatusRejected {
-		return fmt.Errorf("%w: relation is already decided", model.ErrConflict)
+	if !r.Status.CanTransitionTo(model.RelationStatusConfirmed) {
+		return fmt.Errorf("%w: relation %s cannot be confirmed", model.ErrConflict, r.Status)
 	}
 	r.Status = model.RelationStatusConfirmed
 	r.Score = confirmScore(r.EvidenceCount, r.MutualCount)

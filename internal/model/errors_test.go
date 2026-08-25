@@ -30,4 +30,13 @@ func TestFeatureAndRelationTransitions(t *testing.T) {
 	if RelationStatusConfirmed.CanTransitionTo(RelationStatusRejected) {
 		t.Fatal("a decided relation must not be silently rewritten")
 	}
+	if RelationStatusMutual.CanTransitionTo(RelationStatusConfirmed) {
+		t.Fatal("a mutual relation must not be promotable to confirmed")
+	}
+	if !RelationStatusMutual.CanTransitionTo(RelationStatusRejected) {
+		t.Fatal("a mutual relation may still be rejected")
+	}
+	if !RelationStatusMutual.CanTransitionTo(RelationStatusMutual) {
+		t.Fatal("a mutual relation may keep accumulating mutual evidence")
+	}
 }

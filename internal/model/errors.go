@@ -91,11 +91,20 @@ func (s RelationStatus) IsDecision() bool {
 }
 
 // CanTransitionTo 判断关系是否允许进入目标裁决状态。
+//
+// candidate 可进入确认/否决/互斥；mutual 已累积互斥证据，不可再被确认
+// （只能被否决或继续累积互斥证据）；已确认/否决的关系不可改判。
 func (s RelationStatus) CanTransitionTo(next RelationStatus) bool {
 	if s == next {
 		return s == RelationStatusCandidate || s == RelationStatusMutual
 	}
-	return s != RelationStatusConfirmed && (next == RelationStatusConfirmed || next == RelationStatusRejected || next == RelationStatusMutual)
+	if s == RelationStatusConfirmed {
+		return false
+	}
+	if s == RelationStatusMutual {
+		return next == RelationStatusRejected
+	}
+	return next == RelationStatusConfirmed || next == RelationStatusRejected || next == RelationStatusMutual
 }
 
 // CanAccumulateMutual 表示关系是否还能接收互斥证据事件。
