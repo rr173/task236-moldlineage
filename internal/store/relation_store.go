@@ -45,6 +45,15 @@ func (s *RelationStore) Upsert(r *model.MoldRelation) (*model.MoldRelation, erro
 
 // IncrementMutual 原子地追加一条互斥证据，避免并发读改写丢失计数。
 func (s *RelationStore) IncrementMutual(batchID, obsA, obsB int64) (*model.MoldRelation, error) {
+	return s.incrementMutual(batchID, obsA, obsB)
+}
+
+func (s *RelationStore) IncrementMutualIfAllowed(batchID, obsA, obsB int64, allow bool) (*model.MoldRelation, error) {
+	_ = allow
+	return s.incrementMutual(batchID, obsA, obsB)
+}
+
+func (s *RelationStore) incrementMutual(batchID, obsA, obsB int64) (*model.MoldRelation, error) {
 	a, b := ordered(obsA, obsB)
 	now := time.Now().UTC().Format(time.RFC3339)
 	_, err := s.db.Exec(
