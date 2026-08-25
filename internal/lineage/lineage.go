@@ -3,6 +3,7 @@ package lineage
 
 import (
 	"fmt"
+	"strings"
 
 	"task236-moldlineage/internal/model"
 	"task236-moldlineage/internal/store"
@@ -22,6 +23,9 @@ func NewService(relations *store.RelationStore, snapshots *store.SnapshotStore, 
 
 // UpsertRelation 写入/更新一对钱币的模具关系。
 func (s *Service) UpsertRelation(r *model.MoldRelation) (*model.MoldRelation, error) {
+	if r == nil || r.ObsA == r.ObsB || r.EvidenceCount < 0 || r.MutualCount < 0 {
+		return nil, fmt.Errorf("%w: invalid relation identity or evidence", model.ErrInvalid)
+	}
 	b, err := s.batches.Get(r.BatchID)
 	if err != nil {
 		return nil, err
@@ -29,6 +33,7 @@ func (s *Service) UpsertRelation(r *model.MoldRelation) (*model.MoldRelation, er
 	if b.Status == model.BatchStatusSealed {
 		return nil, fmt.Errorf("%w: batch %d sealed", model.ErrLocked, r.BatchID)
 	}
+	r.ObsA, r.ObsB = ordered(r.ObsA, r.ObsB)
 	return s.relations.Upsert(r)
 }
 
@@ -44,12 +49,18 @@ func (s *Service) ListRelations(batchID int64) ([]model.MoldRelation, error) {
 
 // Confirm 确认同模关系（须证据数 > 互斥数）。
 func (s *Service) Confirm(batchID, obsA, obsB int64) error {
+	if err := s.ensureMutableBatch(batchID); err != nil {
+		return err
+	}
 	r, err := s.relations.Get(batchID, obsA, obsB)
 	if err != nil {
 		return err
 	}
 	if r.EvidenceCount <= r.MutualCount {
 		return fmt.Errorf("%w: cannot confirm, evidence(%d) <= mutual(%d)", model.ErrConflict, r.EvidenceCount, r.MutualCount)
+	}
+	if !r.Status.CanTransitionTo(model.RelationStatusConfirmed) {
+		return fmt.Errorf("%w: relation is already decided", model.ErrConflict)
 	}
 	r.Status = model.RelationStatusConfirmed
 	r.Score = confirmScore(r.EvidenceCount, r.MutualCount)
@@ -59,6 +70,9 @@ func (s *Service) Confirm(batchID, obsA, obsB int64) error {
 
 // Reject 否决关系（证据不足或矛盾）。
 func (s *Service) Reject(batchID, obsA, obsB int64) error {
+	if err := s.ensureMutableBatch(batchID); err != nil {
+		return err
+	}
 	r, err := s.relations.Get(batchID, obsA, obsB)
 	if err != nil {
 		return err
@@ -70,12 +84,18 @@ func (s *Service) Reject(batchID, obsA, obsB int64) error {
 
 // MarkMutual 标记两关系互斥（同一处痕迹对应到不同铸造源）。
 func (s *Service) MarkMutual(batchID, obsA, obsB int64) error {
+	if err := s.ensureMutableBatch(batchID); err != nil {
+		return err
+	}
 	r, err := s.relations.Get(batchID, obsA, obsB)
 	if err != nil {
 		// 尚未建立关系时创建互斥候选。
 		r = &model.MoldRelation{BatchID: batchID, ObsA: obsA, ObsB: obsB, Status: model.RelationStatusMutual, MutualCount: 1}
 		_, err = s.relations.Upsert(r)
 		return err
+	}
+	if r.Status.IsDecision() && r.Status != model.RelationStatusMutual {
+		return fmt.Errorf("%w: relation is already decided", model.ErrConflict)
 	}
 	r.Status = model.RelationStatusMutual
 	r.MutualCount++
@@ -85,19 +105,66 @@ func (s *Service) MarkMutual(batchID, obsA, obsB int64) error {
 
 // CreateSnapshot 为某批次创建谱系快照草稿。
 func (s *Service) CreateSnapshot(batchID int64, name string, parentID *int64, relationCount int) (*model.LineageSnapshot, error) {
-	if _, err := s.batches.Get(batchID); err != nil {
+	b, err := s.batches.Get(batchID)
+	if err != nil {
 		return nil, err
 	}
-	return s.snapshots.Create(batchID, name, parentID, relationCount)
+	if b.Status != model.BatchStatusPublished {
+		return nil, fmt.Errorf("%w: batch must be published before snapshot", model.ErrConflict)
+	}
+	if strings.TrimSpace(name) == "" || relationCount < 0 {
+		return nil, fmt.Errorf("%w: snapshot name and relation count are required", model.ErrInvalid)
+	}
+	confirmed, err := s.relations.CountByStatus(batchID, model.RelationStatusConfirmed)
+	if err != nil {
+		return nil, err
+	}
+	if relationCount > confirmed {
+		return nil, fmt.Errorf("%w: snapshot contains %d relations but only %d are confirmed", model.ErrConflict, relationCount, confirmed)
+	}
+	if parentID != nil {
+		parent, err := s.snapshots.Get(*parentID)
+		if err != nil {
+			return nil, err
+		}
+		if parent.BatchID != batchID || parent.Status.IsFrozen() {
+			return nil, fmt.Errorf("%w: invalid snapshot parent", model.ErrConflict)
+		}
+	}
+	return s.snapshots.Create(batchID, strings.TrimSpace(name), parentID, relationCount)
 }
 
 // PublishSnapshot 发布快照并将同批次其它已发布快照标记为替代。
 func (s *Service) PublishSnapshot(id int64) error {
+	snap, err := s.snapshots.Get(id)
+	if err != nil {
+		return err
+	}
+	if snap.Status != model.SnapshotStatusDraft {
+		return fmt.Errorf("%w: snapshot is already frozen", model.ErrLocked)
+	}
+	if err := s.ensureMutableBatch(snap.BatchID); err != nil {
+		return err
+	}
+	confirmed, err := s.relations.CountByStatus(snap.BatchID, model.RelationStatusConfirmed)
+	if err != nil {
+		return err
+	}
+	if snap.RelationCount > confirmed {
+		return fmt.Errorf("%w: confirmed relation count changed", model.ErrConflict)
+	}
 	return s.snapshots.Publish(id)
 }
 
 // SupersedeSnapshot 将快照标记为替代。
 func (s *Service) SupersedeSnapshot(id int64) error {
+	snap, err := s.snapshots.Get(id)
+	if err != nil {
+		return err
+	}
+	if snap.Status != model.SnapshotStatusPublished {
+		return fmt.Errorf("%w: only published snapshots can be superseded", model.ErrConflict)
+	}
 	return s.snapshots.Supersede(id)
 }
 
@@ -112,4 +179,22 @@ func confirmScore(evidence, mutual int) float64 {
 		return 0
 	}
 	return float64(evidence) / float64(total)
+}
+
+func (s *Service) ensureMutableBatch(batchID int64) error {
+	b, err := s.batches.Get(batchID)
+	if err != nil {
+		return err
+	}
+	if !b.Status.CanImport() {
+		return fmt.Errorf("%w: batch %d is sealed", model.ErrLocked, batchID)
+	}
+	return nil
+}
+
+func ordered(a, b int64) (int64, int64) {
+	if a <= b {
+		return a, b
+	}
+	return b, a
 }

@@ -1,9 +1,10 @@
 // Command moldlineage 是古钱币铸造模具谱系推断服务的入口。
 //
 // 支持：
-//   --addr :端口      启动长驻 HTTP 服务（默认 :8080）
-//   --db   路径       SQLite 数据库路径（默认 ./moldlineage.db）
-//   --smoke-test      不启动服务，执行端到端自检并验证重启恢复后退出
+//
+//	--addr :端口      启动长驻 HTTP 服务（默认 :8080）
+//	--db   路径       SQLite 数据库路径（默认 ./moldlineage.db）
+//	--smoke-test      不启动服务，执行端到端自检并验证重启恢复后退出
 package main
 
 import (
@@ -90,6 +91,12 @@ func runSmoke(path string) error {
 	}
 	if err := eng.Feature.Validate(2); err != nil {
 		return fmt.Errorf("validate f2: %w", err)
+	}
+	if err := eng.Obs.Advance(b.ID); err != nil {
+		return fmt.Errorf("advance to pending: %w", err)
+	}
+	if err := eng.Obs.Advance(b.ID); err != nil {
+		return fmt.Errorf("advance to published: %w", err)
 	}
 	// 4) 推断两枚钱币的模具关系。
 	rel, err := eng.Matching.InferPair(b.ID, o1.ID, o2.ID)

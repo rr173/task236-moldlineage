@@ -76,6 +76,13 @@ func (s *BatchStore) List() ([]model.ObservationBatch, error) {
 
 // SetStatus 设置批次状态，并记录发布/封存时间。
 func (s *BatchStore) SetStatus(id int64, st model.BatchStatus) error {
+	b, err := s.Get(id)
+	if err != nil {
+		return err
+	}
+	if !b.Status.CanTransitionTo(st) {
+		return model.ErrConflict
+	}
 	var pub, sealed interface{}
 	now := time.Now().UTC().Format(time.RFC3339)
 	switch st {
@@ -84,7 +91,7 @@ func (s *BatchStore) SetStatus(id int64, st model.BatchStatus) error {
 	case model.BatchStatusSealed:
 		sealed = now
 	}
-	_, err := s.db.Exec(
+	_, err = s.db.Exec(
 		`UPDATE observation_batches SET status = ?, published_at = COALESCE(?, published_at), sealed_at = COALESCE(?, sealed_at) WHERE id = ?`,
 		string(st), pub, sealed, id)
 	return err

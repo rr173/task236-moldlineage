@@ -27,10 +27,10 @@ func (s *Server) handleSnapshots(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, list)
 	case http.MethodPost:
 		var body struct {
-			BatchID int64  `json:"batch_id"`
-			Name    string `json:"name"`
-			ParentID *int64 `json:"parent_id"`
-			RelationCount int `json:"relation_count"`
+			BatchID       int64  `json:"batch_id"`
+			Name          string `json:"name"`
+			ParentID      *int64 `json:"parent_id"`
+			RelationCount int    `json:"relation_count"`
 		}
 		if err := decodeJSON(r, &body); err != nil {
 			writeError(w, http.StatusBadRequest, err)
@@ -51,6 +51,15 @@ func (s *Server) handleSnapshotByID(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r.URL.Path, len(prefixSnapID))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, model.ErrInvalid)
+		return
+	}
+	if r.Method == http.MethodGet {
+		snap, err := s.st.Snapshots.Get(id)
+		if err != nil {
+			writeError(w, http.StatusNotFound, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, snap)
 		return
 	}
 	if r.Method != http.MethodPost {

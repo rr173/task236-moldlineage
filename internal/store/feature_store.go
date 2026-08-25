@@ -57,7 +57,14 @@ func (s *FeatureStore) ListByObservation(obsID int64) ([]model.CoinFeature, erro
 
 // SetStatus 设置特征状态（校验/排除）。
 func (s *FeatureStore) SetStatus(id int64, st model.FeatureStatus, reason string) error {
-	_, err := s.db.Exec(
+	f, err := s.Get(id)
+	if err != nil {
+		return err
+	}
+	if !f.Status.CanTransitionTo(st) {
+		return model.ErrConflict
+	}
+	_, err = s.db.Exec(
 		`UPDATE coin_features SET status = ?, reason = ? WHERE id = ?`, string(st), reason, id)
 	return err
 }

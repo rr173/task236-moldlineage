@@ -9,7 +9,11 @@
 ## 命令
 ```bash
 # 构建
-CGO_ENABLED=0 GOTOOLCHAIN=local go build ./cmd/moldlineage
+CGO_ENABLED=0 GOTOOLCHAIN=local go build ./...
+
+# 静态检查与测试
+CGO_ENABLED=0 GOTOOLCHAIN=local go test ./...
+CGO_ENABLED=0 GOTOOLCHAIN=local go vet ./...
 
 # 启动长驻服务
 ./moldlineage --addr :8080 --db moldlineage.db
@@ -29,9 +33,9 @@ CGO_ENABLED=0 GOTOOLCHAIN=local go build ./cmd/moldlineage
 - `POST /api/snapshots` + `POST /api/snapshots/{id}/publish` 谱系快照发布
 
 ## Docker 双架构
-`Dockerfile` / `benzhi.Dockerfile` 同源，均 `ENTRYPOINT ["/app/moldlineage"]` + `CMD ["--smoke-test"]`。
-`build_benzhi_docker.sh <镜像名> <平台>` 构建指定平台镜像。
-基线证明由 `scripts/docker_baseline_validation.py --verify-and-record` 生成于 `.private/docker_baseline_validation.json`。
+`benzhi.Dockerfile` 使用 Go 1.26.3 module mode 构建，入口为 `/app/moldlineage`，默认执行 `--smoke-test`。
+`build_benzhi_docker.sh [镜像名] [平台]` 使用指定平台构建镜像；默认平台为 `linux/amd64`。
+双架构基线证明由验收工具在项目私有目录维护，不依赖仓库内脚本。
 
 ## --smoke-test 契约
 不启动长驻服务；真实创建批次→导入两枚共享边缘缺陷的钱币→添加并校验特征→

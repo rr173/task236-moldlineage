@@ -16,11 +16,11 @@ func (s *Server) handleFeatures(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		var body struct {
 			ObservationID int64   `json:"observation_id"`
-			Kind           string  `json:"kind"`
-			X              float64 `json:"x"`
-			Y              float64 `json:"y"`
-			Angle          float64 `json:"angle"`
-			Scale          float64 `json:"scale"`
+			Kind          string  `json:"kind"`
+			X             float64 `json:"x"`
+			Y             float64 `json:"y"`
+			Angle         float64 `json:"angle"`
+			Scale         float64 `json:"scale"`
 		}
 		if err := decodeJSON(r, &body); err != nil {
 			writeError(w, http.StatusBadRequest, err)
@@ -41,6 +41,15 @@ func (s *Server) handleFeatureByID(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r.URL.Path, len(prefixFeatID))
 	if err != nil {
 		writeError(w, http.StatusBadRequest, model.ErrInvalid)
+		return
+	}
+	if r.Method == http.MethodGet {
+		f, err := s.eng.Feature.Get(id)
+		if err != nil {
+			writeError(w, http.StatusNotFound, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, f)
 		return
 	}
 	if r.Method != http.MethodPost {

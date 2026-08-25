@@ -101,7 +101,8 @@ func scanSnapshot(row *sql.Row) (*model.LineageSnapshot, error) {
 	var s model.LineageSnapshot
 	var status string
 	var parentID sql.NullInt64
-	var createdAt, publishedAt string
+	var createdAt string
+	var publishedAt sql.NullString
 	if err := row.Scan(&s.ID, &s.BatchID, &s.Name, &status, &parentID, &s.RelationCount, &createdAt, &publishedAt); err != nil {
 		if err == sql.ErrNoRows {
 			return nil, model.ErrNotFound
@@ -114,7 +115,7 @@ func scanSnapshot(row *sql.Row) (*model.LineageSnapshot, error) {
 		s.ParentID = &p
 	}
 	s.CreatedAt = parseTime(createdAt)
-	s.PublishedAt = optTime(publishedAt)
+	s.PublishedAt = optTime(publishedAt.String)
 	return &s, nil
 }
 
@@ -122,7 +123,8 @@ func scanSnapshotRow(rows *sql.Rows) (*model.LineageSnapshot, error) {
 	var s model.LineageSnapshot
 	var status string
 	var parentID sql.NullInt64
-	var createdAt, publishedAt string
+	var createdAt string
+	var publishedAt sql.NullString
 	if err := rows.Scan(&s.ID, &s.BatchID, &s.Name, &status, &parentID, &s.RelationCount, &createdAt, &publishedAt); err != nil {
 		return nil, err
 	}
@@ -132,6 +134,6 @@ func scanSnapshotRow(rows *sql.Rows) (*model.LineageSnapshot, error) {
 		s.ParentID = &p
 	}
 	s.CreatedAt = parseTime(createdAt)
-	s.PublishedAt = optTime(publishedAt)
+	s.PublishedAt = optTime(publishedAt.String)
 	return &s, nil
 }

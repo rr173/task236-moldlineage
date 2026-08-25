@@ -47,14 +47,19 @@ func (s *Service) Advance(id int64) error {
 	if err != nil {
 		return err
 	}
+	var next model.BatchStatus
 	switch b.Status {
 	case model.BatchStatusRecording:
-		return s.batches.SetStatus(id, model.BatchStatusPending)
+		next = model.BatchStatusPending
 	case model.BatchStatusPending:
-		return s.batches.SetStatus(id, model.BatchStatusPublished)
+		next = model.BatchStatusPublished
 	default:
 		return fmt.Errorf("%w: cannot advance from %s", model.ErrConflict, b.Status)
 	}
+	if !b.Status.CanTransitionTo(next) {
+		return fmt.Errorf("%w: invalid transition %s -> %s", model.ErrConflict, b.Status, next)
+	}
+	return s.batches.SetStatus(id, next)
 }
 
 // Seal 封存批次（终态，冻结证据权重）。
@@ -63,15 +68,26 @@ func (s *Service) Seal(id int64) error {
 	if err != nil {
 		return err
 	}
-	if b.Status.IsTerminal() {
-		return fmt.Errorf("%w: batch already terminal (%s)", model.ErrLocked, b.Status)
+	if !b.Status.CanTransitionTo(model.BatchStatusSealed) {
+		return fmt.Errorf("%w: batch must be published before sealing (%s)", model.ErrLocked, b.Status)
 	}
 	return s.batches.SetStatus(id, model.BatchStatusSealed)
 }
 
 // ImportObservation 导入一枚钱币观察；指纹由内容哈希生成，冲突幂等拒绝。
 func (s *Service) ImportObservation(batchID int64, denomination string, weight, weightErr, diameter, diameterErr float64) (*model.CoinObservation, error) {
-	if weight <= 0 || diameter <= 0 {
+	b, err := s.batches.Get(batchID)
+	if err != nil {
+		return nil, err
+	}
+	if !b.Status.CanImport() {
+		return nil, fmt.Errorf("%w: batch %d is sealed", model.ErrLocked, batchID)
+	}
+	denomination = strings.TrimSpace(denomination)
+	if denomination == "" {
+		return nil, fmt.Errorf("%w: denomination required", model.ErrInvalid)
+	}
+	if weight <= 0 || diameter <= 0 || weightErr < 0 || diameterErr < 0 {
 		return nil, fmt.Errorf("%w: weight and diameter must be positive", model.ErrInvalid)
 	}
 	fp := Fingerprint(denomination, weight, diameter)

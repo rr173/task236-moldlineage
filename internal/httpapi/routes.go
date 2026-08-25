@@ -22,36 +22,34 @@ func NewServer(eng *service.Engine, st *store.Stores) *Server {
 
 // Register 注册全部 /api 路由。
 func (s *Server) Register(mux *http.ServeMux) {
-	p := "/api"
-	mux.HandleFunc(p+"/health", s.handleHealth)
-
-	// 批次
-	mux.HandleFunc(p+"/batches", s.handleBatches)            // GET 列表 / POST 创建
-	mux.HandleFunc(p+"/batches/", s.handleBatchByID)        // GET/POST advance/POST seal
-
-	// 观察
-	mux.HandleFunc(p+"/observations", s.handleObservations)  // POST 导入
-	mux.HandleFunc(p+"/observations/", s.handleObservationByID)
-
-	// 特征
-	mux.HandleFunc(p+"/features", s.handleFeatures)          // POST 添加
-	mux.HandleFunc(p+"/features/", s.handleFeatureByID)      // POST validate/worn/exclude
-
-	// 匹配与推断
-	mux.HandleFunc(p+"/infer", s.handleInfer)                // POST 推断一对
-	mux.HandleFunc(p+"/matches", s.handleMatches)            // GET 列出稳定匹配
-
-	// 关系
-	mux.HandleFunc(p+"/relations", s.handleRelations)        // GET 列关系
-	mux.HandleFunc(p+"/relations/", s.handleRelationByID)     // POST confirm/reject/mutual
-
-	// 谱系快照
-	mux.HandleFunc(p+"/snapshots", s.handleSnapshots)        // GET 列表 / POST 创建
-	mux.HandleFunc(p+"/snapshots/", s.handleSnapshotByID)   // POST publish/supersede
-
-	// 自检
-	mux.HandleFunc(p+"/selfcheck", s.handleSelfCheck)        // GET 自检
-	mux.HandleFunc(p+"/stats", s.handleStats)               // GET 统计
+	// 将每个用户入口显式注册为方法+路径模式，便于审计路由覆盖和入口职责。
+	mux.HandleFunc("GET /api/health", s.handleHealth)
+	mux.HandleFunc("GET /api/batches", s.handleBatches)
+	mux.HandleFunc("POST /api/batches", s.handleBatches)
+	mux.HandleFunc("GET /api/batches/{id}", s.handleBatchByID)
+	mux.HandleFunc("POST /api/batches/{id}/advance", s.handleBatchByID)
+	mux.HandleFunc("POST /api/batches/{id}/seal", s.handleBatchByID)
+	mux.HandleFunc("POST /api/observations", s.handleObservations)
+	mux.HandleFunc("GET /api/observations/{id}", s.handleObservationByID)
+	mux.HandleFunc("POST /api/features", s.handleFeatures)
+	mux.HandleFunc("GET /api/features/{id}", s.handleFeatureByID)
+	mux.HandleFunc("POST /api/features/{id}/validate", s.handleFeatureByID)
+	mux.HandleFunc("POST /api/features/{id}/worn", s.handleFeatureByID)
+	mux.HandleFunc("POST /api/features/{id}/exclude", s.handleFeatureByID)
+	mux.HandleFunc("POST /api/infer", s.handleInfer)
+	mux.HandleFunc("GET /api/matches", s.handleMatches)
+	mux.HandleFunc("GET /api/relations", s.handleRelations)
+	mux.HandleFunc("GET /api/relations/{batch}/{a}/{b}", s.handleRelationByID)
+	mux.HandleFunc("POST /api/relations/{batch}/{a}/{b}/confirm", s.handleRelationByID)
+	mux.HandleFunc("POST /api/relations/{batch}/{a}/{b}/reject", s.handleRelationByID)
+	mux.HandleFunc("POST /api/relations/{batch}/{a}/{b}/mutual", s.handleRelationByID)
+	mux.HandleFunc("GET /api/snapshots", s.handleSnapshots)
+	mux.HandleFunc("POST /api/snapshots", s.handleSnapshots)
+	mux.HandleFunc("GET /api/snapshots/{id}", s.handleSnapshotByID)
+	mux.HandleFunc("POST /api/snapshots/{id}/publish", s.handleSnapshotByID)
+	mux.HandleFunc("POST /api/snapshots/{id}/supersede", s.handleSnapshotByID)
+	mux.HandleFunc("GET /api/selfcheck", s.handleSelfCheck)
+	mux.HandleFunc("GET /api/stats", s.handleStats)
 }
 
 func parseID(path string, prefixLen int) (int64, error) {

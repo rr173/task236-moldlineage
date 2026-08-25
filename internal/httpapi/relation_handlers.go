@@ -33,6 +33,22 @@ func (s *Server) handleRelationByID(w http.ResponseWriter, r *http.Request) {
 	// 路径形如 /api/relations/{batchID}/{obsA}/{obsB}/{action}
 	rest := strings.TrimPrefix(r.URL.Path, prefixRel+"/")
 	parts := strings.Split(rest, "/")
+	if r.Method == http.MethodGet && len(parts) == 3 {
+		batchID, e1 := strconv.ParseInt(parts[0], 10, 64)
+		obsA, e2 := strconv.ParseInt(parts[1], 10, 64)
+		obsB, e3 := strconv.ParseInt(parts[2], 10, 64)
+		if e1 != nil || e2 != nil || e3 != nil {
+			writeError(w, http.StatusBadRequest, model.ErrInvalid)
+			return
+		}
+		rel, err := s.eng.Lineage.GetRelation(batchID, obsA, obsB)
+		if err != nil {
+			writeError(w, http.StatusNotFound, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, rel)
+		return
+	}
 	if len(parts) != 4 {
 		writeError(w, http.StatusBadRequest, model.ErrInvalid)
 		return

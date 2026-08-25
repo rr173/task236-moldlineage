@@ -22,11 +22,11 @@ type Engine struct {
 
 // MatchingService 封装匹配与关系推断的编排。
 type MatchingService struct {
-	match    *store.MatchStore
-	obs      *store.ObservationStore
-	features *store.FeatureStore
+	match     *store.MatchStore
+	obs       *store.ObservationStore
+	features  *store.FeatureStore
 	relations *store.RelationStore
-	batches  *store.BatchStore
+	batches   *store.BatchStore
 }
 
 // BuildEngine 用各 store 构造完整引擎。
@@ -40,7 +40,7 @@ func BuildEngine(
 ) *Engine {
 	return &Engine{
 		Obs:      observation.NewService(batches, obs),
-		Feature:  feature.NewService(features, obs),
+		Feature:  feature.NewService(features, obs, batches),
 		Matching: NewMatchingService(match, obs, features, relations, batches),
 		Lineage:  lineage.NewService(relations, snapshots, batches),
 	}
@@ -67,6 +67,7 @@ func (m *MatchingService) InferPair(batchID, obsA, obsB int64) (*model.MoldRelat
 	if b.Status == model.BatchStatusSealed {
 		return nil, fmt.Errorf("%w: batch %d sealed", model.ErrLocked, batchID)
 	}
+	obsA, obsB = orderedObservationPair(obsA, obsB)
 	fa, err := m.features.ListByObservation(obsA)
 	if err != nil {
 		return nil, err
@@ -121,6 +122,13 @@ func (m *MatchingService) InferPair(batchID, obsA, obsB int64) (*model.MoldRelat
 		Note: fmt.Sprintf("residual=%.3f pairs=%d", residual, len(pairs)),
 	}
 	return m.relations.Upsert(rel)
+}
+
+func orderedObservationPair(a, b int64) (int64, int64) {
+	if a <= b {
+		return a, b
+	}
+	return b, a
 }
 
 // SelfCheck 自检：统计各实体数量并校验基础不变量。
