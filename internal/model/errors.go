@@ -62,12 +62,13 @@ const (
 )
 
 // CanTransitionTo 判断痕迹特征能否进入目标状态。
+// 校验是单调的：已 valid 的特征不能再次校验为 valid，只能进一步裁决为磨损或排除。
 func (s FeatureStatus) CanTransitionTo(next FeatureStatus) bool {
 	switch s {
 	case FeatureStatusChecking:
 		return next == FeatureStatusValid || next == FeatureStatusWorn || next == FeatureStatusExcluded
 	case FeatureStatusValid:
-		return next == FeatureStatusValid || next == FeatureStatusWorn || next == FeatureStatusExcluded
+		return next == FeatureStatusWorn || next == FeatureStatusExcluded
 	case FeatureStatusWorn:
 		return next == FeatureStatusExcluded
 	default:
