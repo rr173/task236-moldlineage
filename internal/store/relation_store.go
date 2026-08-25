@@ -15,6 +15,19 @@ func NewRelationStore(db *sql.DB) *RelationStore { return &RelationStore{db: db}
 
 // Upsert 插入或更新一对钱币的模具关系（同 batch 下 obs_a<obs_b 唯一）。
 func (s *RelationStore) Upsert(r *model.MoldRelation) (*model.MoldRelation, error) {
+	if r == nil || r.ObsA == r.ObsB {
+		return nil, model.ErrInvalid
+	}
+	var observations int
+	if err := s.db.QueryRow(
+		`SELECT COUNT(*) FROM coin_observations WHERE batch_id = ? AND id IN (?, ?)`,
+		r.BatchID, r.ObsA, r.ObsB,
+	).Scan(&observations); err != nil {
+		return nil, err
+	}
+	if observations != 2 {
+		return nil, model.ErrInvalid
+	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	_, err := s.db.Exec(
 		`INSERT INTO mold_relations (batch_id, obs_a, obs_b, status, score, evidence_count, mutual_count, note, updated_at)
@@ -28,6 +41,23 @@ func (s *RelationStore) Upsert(r *model.MoldRelation) (*model.MoldRelation, erro
 		return nil, err
 	}
 	return s.Get(r.BatchID, r.ObsA, r.ObsB)
+}
+
+// IncrementMutual 原子地追加一条互斥证据，避免并发读改写丢失计数。
+func (s *RelationStore) IncrementMutual(batchID, obsA, obsB int64) (*model.MoldRelation, error) {
+	a, b := ordered(obsA, obsB)
+	now := time.Now().UTC().Format(time.RFC3339)
+	_, err := s.db.Exec(
+		`INSERT INTO mold_relations (batch_id, obs_a, obs_b, status, score, evidence_count, mutual_count, note, updated_at)
+		 VALUES (?, ?, ?, ?, 0, 0, 1, '', ?)
+		 ON CONFLICT(batch_id, obs_a, obs_b) DO UPDATE SET
+		   status = excluded.status, mutual_count = mold_relations.mutual_count + 1,
+		   updated_at = excluded.updated_at`,
+		batchID, a, b, string(model.RelationStatusMutual), now)
+	if err != nil {
+		return nil, err
+	}
+	return s.Get(batchID, a, b)
 }
 
 // Get 按 batch+对获取关系。

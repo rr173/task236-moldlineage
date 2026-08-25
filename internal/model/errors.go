@@ -98,6 +98,11 @@ func (s RelationStatus) CanTransitionTo(next RelationStatus) bool {
 	return s == RelationStatusCandidate && (next == RelationStatusConfirmed || next == RelationStatusRejected || next == RelationStatusMutual)
 }
 
+// CanAccumulateMutual 表示关系是否还能接收互斥证据事件。
+func (s RelationStatus) CanAccumulateMutual() bool {
+	return s == RelationStatusCandidate || s == RelationStatusMutual
+}
+
 // SnapshotStatus 谱系快照状态。
 type SnapshotStatus string
 

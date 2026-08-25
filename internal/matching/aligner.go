@@ -105,10 +105,14 @@ func PairFeatures(fa, fb []model.CoinFeature, maxDist float64) [][2]model.CoinFe
 		}
 	}
 	var pairs [][2]model.CoinFeature
+	used := make(map[int64]struct{}, len(bValid))
 	for _, a := range aValid {
 		best := -1
 		bestD := math.MaxFloat64
 		for i, b := range bValid {
+			if _, exists := used[b.ID]; exists {
+				continue
+			}
 			if a.Kind != b.Kind {
 				continue
 			}
@@ -120,6 +124,7 @@ func PairFeatures(fa, fb []model.CoinFeature, maxDist float64) [][2]model.CoinFe
 		}
 		if best >= 0 && bestD <= maxDist {
 			pairs = append(pairs, [2]model.CoinFeature{a, bValid[best]})
+			used[bValid[best].ID] = struct{}{}
 		}
 	}
 	return pairs

@@ -2,6 +2,7 @@
 package lineage
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -77,6 +78,9 @@ func (s *Service) Reject(batchID, obsA, obsB int64) error {
 	if err != nil {
 		return err
 	}
+	if !r.Status.CanTransitionTo(model.RelationStatusRejected) {
+		return fmt.Errorf("%w: relation is already decided", model.ErrConflict)
+	}
 	r.Status = model.RelationStatusRejected
 	_, err = s.relations.Upsert(r)
 	return err
@@ -88,18 +92,13 @@ func (s *Service) MarkMutual(batchID, obsA, obsB int64) error {
 		return err
 	}
 	r, err := s.relations.Get(batchID, obsA, obsB)
-	if err != nil {
-		// 尚未建立关系时创建互斥候选。
-		r = &model.MoldRelation{BatchID: batchID, ObsA: obsA, ObsB: obsB, Status: model.RelationStatusMutual, MutualCount: 1}
-		_, err = s.relations.Upsert(r)
-		return err
-	}
-	if r.Status.IsDecision() && r.Status != model.RelationStatusMutual {
+	if err == nil && !r.Status.CanAccumulateMutual() {
 		return fmt.Errorf("%w: relation is already decided", model.ErrConflict)
 	}
-	r.Status = model.RelationStatusMutual
-	r.MutualCount++
-	_, err = s.relations.Upsert(r)
+	if err != nil && !errors.Is(err, model.ErrNotFound) {
+		return err
+	}
+	_, err = s.relations.IncrementMutual(batchID, obsA, obsB)
 	return err
 }
 

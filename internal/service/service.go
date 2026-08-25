@@ -84,6 +84,9 @@ func (m *MatchingService) InferPair(batchID, obsA, obsB int64) (*model.MoldRelat
 	if err != nil {
 		return nil, err
 	}
+	if oa.BatchID != batchID || ob.BatchID != batchID {
+		return nil, fmt.Errorf("%w: observations do not belong to batch %d", model.ErrInvalid, batchID)
+	}
 	pairs := matching.PairFeatures(fa, fb, 12.0)
 	if len(pairs) == 0 {
 		return nil, fmt.Errorf("%w: no candidate feature pairs between obs %d and %d", model.ErrInvalid, obsA, obsB)

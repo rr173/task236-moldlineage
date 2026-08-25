@@ -76,6 +76,13 @@ func (s *ObservationStore) CountByBatch(batchID int64) (int, error) {
 	return n, err
 }
 
+// BelongsToBatch 验证观察是否属于指定批次，防止跨批次推断污染谱系。
+func (s *ObservationStore) BelongsToBatch(obsID, batchID int64) (bool, error) {
+	var found int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM coin_observations WHERE id = ? AND batch_id = ?`, obsID, batchID).Scan(&found)
+	return found == 1, err
+}
+
 func isUniqueViolation(err error) bool {
 	if err == nil {
 		return false
