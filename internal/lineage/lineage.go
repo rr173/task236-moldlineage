@@ -60,7 +60,9 @@ func (s *Service) Confirm(batchID, obsA, obsB int64) error {
 	if r.EvidenceCount <= r.MutualCount {
 		return fmt.Errorf("%w: cannot confirm, evidence(%d) <= mutual(%d)", model.ErrConflict, r.EvidenceCount, r.MutualCount)
 	}
-	if r.Status == model.RelationStatusMutual {
+	// 仅候选关系可被确认；已被否决/互斥/确认的关系不得再次裁决，
+	// 否则研究者明确排除的 rejected 关系会重新进入 confirmed。
+	if r.Status != model.RelationStatusCandidate {
 		return fmt.Errorf("%w: relation is already decided", model.ErrConflict)
 	}
 	r.Status = model.RelationStatusConfirmed

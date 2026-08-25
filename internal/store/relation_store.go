@@ -14,6 +14,8 @@ type RelationStore struct{ db *sql.DB }
 func NewRelationStore(db *sql.DB) *RelationStore { return &RelationStore{db: db} }
 
 // Upsert 插入或更新一对钱币的模具关系（同 batch 下 obs_a<obs_b 唯一）。
+// 已裁决的关系（confirmed/rejected/mutual）冻结其 status：重新推断只刷新证据计数与评分，
+// 不覆盖研究者已做出的裁决，避免 rejected 关系经重新推断再被确认。
 func (s *RelationStore) Upsert(r *model.MoldRelation) (*model.MoldRelation, error) {
 	if r == nil || r.ObsA == r.ObsB {
 		return nil, model.ErrInvalid
@@ -33,9 +35,8 @@ func (s *RelationStore) Upsert(r *model.MoldRelation) (*model.MoldRelation, erro
 		`INSERT INTO mold_relations (batch_id, obs_a, obs_b, status, score, evidence_count, mutual_count, note, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(batch_id, obs_a, obs_b) DO UPDATE SET
-		   status = excluded.status, score = excluded.score,
 		   evidence_count = excluded.evidence_count, mutual_count = excluded.mutual_count,
-		   note = excluded.note, updated_at = excluded.updated_at`,
+		   score = excluded.score, note = excluded.note, updated_at = excluded.updated_at`,
 		r.BatchID, r.ObsA, r.ObsB, string(r.Status), r.Score, r.EvidenceCount, r.MutualCount, r.Note, now)
 	if err != nil {
 		return nil, err

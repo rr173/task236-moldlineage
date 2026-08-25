@@ -91,11 +91,17 @@ func (s RelationStatus) IsDecision() bool {
 }
 
 // CanTransitionTo 判断关系是否允许进入目标裁决状态。
+// 已裁决的关系（confirmed/rejected/mutual）一经冻结即不得再被改写：
+// rejected 不得被再次确认，confirmed 不得被否决，mutual 不得翻转为其它裁决。
 func (s RelationStatus) CanTransitionTo(next RelationStatus) bool {
 	if s == next {
+		// 仅 candidate/mutual 允许保持原态（mutual 用于累加互斥证据，非状态转移）。
 		return s == RelationStatusCandidate || s == RelationStatusMutual
 	}
-	return s != RelationStatusConfirmed && (next == RelationStatusConfirmed || next == RelationStatusRejected || next == RelationStatusMutual)
+	if s.IsDecision() {
+		return false
+	}
+	return next == RelationStatusConfirmed || next == RelationStatusRejected || next == RelationStatusMutual
 }
 
 // CanAccumulateMutual 表示关系是否还能接收互斥证据事件。

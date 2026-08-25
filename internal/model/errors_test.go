@@ -30,4 +30,7 @@ func TestFeatureAndRelationTransitions(t *testing.T) {
 	if RelationStatusConfirmed.CanTransitionTo(RelationStatusRejected) {
 		t.Fatal("a decided relation must not be silently rewritten")
 	}
+	if RelationStatusRejected.CanTransitionTo(RelationStatusConfirmed) {
+		t.Fatal("a rejected relation must not be re-confirmed")
+	}
 }
