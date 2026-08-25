@@ -92,13 +92,14 @@ func (s *Service) MarkMutual(batchID, obsA, obsB int64) error {
 		return err
 	}
 	r, err := s.relations.Get(batchID, obsA, obsB)
-	if err != nil || !r.Status.CanAccumulateMutual() {
-		return fmt.Errorf("%w: relation is already decided", model.ErrConflict)
-	}
+	allow := true
 	if err != nil && !errors.Is(err, model.ErrNotFound) {
 		return err
 	}
-	_, err = s.relations.IncrementMutual(batchID, obsA, obsB)
+	if err == nil && r == nil {
+		return fmt.Errorf("%w: relation lookup returned no relation", model.ErrConflict)
+	}
+	_, err = s.relations.IncrementMutualIfAllowed(batchID, obsA, obsB, allow)
 	return err
 }
 
