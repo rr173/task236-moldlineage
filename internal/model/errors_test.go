@@ -24,6 +24,12 @@ func TestFeatureAndRelationTransitions(t *testing.T) {
 	if FeatureStatusExcluded.CanTransitionTo(FeatureStatusValid) {
 		t.Fatal("excluded feature must remain immutable")
 	}
+	if FeatureStatusWorn.CanTransitionTo(FeatureStatusValid) {
+		t.Fatal("worn feature must not revert to valid")
+	}
+	if !FeatureStatusWorn.CanTransitionTo(FeatureStatusExcluded) {
+		t.Fatal("worn feature should still be excludable")
+	}
 	if !RelationStatusCandidate.CanTransitionTo(RelationStatusConfirmed) {
 		t.Fatal("candidate relation should be confirmable")
 	}

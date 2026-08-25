@@ -61,7 +61,7 @@ func (s *FeatureStore) SetStatus(id int64, st model.FeatureStatus, reason string
 	if err != nil {
 		return err
 	}
-	if f.Status != model.FeatureStatusWorn && !f.Status.CanTransitionTo(st) {
+	if !f.Status.CanTransitionTo(st) {
 		return model.ErrConflict
 	}
 	_, err = s.db.Exec(

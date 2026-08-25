@@ -95,7 +95,7 @@ func (s *Service) transition(id int64, next model.FeatureStatus, reason string) 
 	if !b.Status.CanImport() {
 		return fmt.Errorf("%w: batch %d is sealed", model.ErrLocked, b.ID)
 	}
-	if f.Status != model.FeatureStatusWorn && !f.Status.CanTransitionTo(next) {
+	if !f.Status.CanTransitionTo(next) {
 		return fmt.Errorf("%w: feature %d cannot move from %s to %s", model.ErrConflict, id, f.Status, next)
 	}
 	return s.features.SetStatus(id, next, reason)

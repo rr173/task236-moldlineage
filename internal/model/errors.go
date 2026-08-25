@@ -69,7 +69,8 @@ func (s FeatureStatus) CanTransitionTo(next FeatureStatus) bool {
 	case FeatureStatusValid:
 		return next == FeatureStatusWorn || next == FeatureStatusExcluded
 	case FeatureStatusWorn:
-		return next == FeatureStatusValid || next == FeatureStatusExcluded
+		// 磨损为粘性状态：不可回退为有效，仅可进一步排除（如确认为腐蚀伪迹）。
+		return next == FeatureStatusExcluded
 	default:
 		return false
 	}
