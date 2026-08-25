@@ -134,13 +134,14 @@ func (s *Service) CreateSnapshot(batchID int64, name string, parentID *int64, re
 }
 
 // PublishSnapshot 发布快照并将同批次其它已发布快照标记为替代。
+// 发布是单向的：已发布或已被替代的快照不可再次发布，避免覆盖 published_at 与发布历史。
 func (s *Service) PublishSnapshot(id int64) error {
 	snap, err := s.snapshots.Get(id)
 	if err != nil {
 		return err
 	}
-	if snap.Status.IsFrozen() {
-		return fmt.Errorf("%w: snapshot is already frozen", model.ErrLocked)
+	if !snap.Status.CanTransitionTo(model.SnapshotStatusPublished) {
+		return fmt.Errorf("%w: snapshot is already published or superseded", model.ErrLocked)
 	}
 	if err := s.ensureMutableBatch(snap.BatchID); err != nil {
 		return err
@@ -156,12 +157,13 @@ func (s *Service) PublishSnapshot(id int64) error {
 }
 
 // SupersedeSnapshot 将快照标记为替代。
+// 仅已发布快照可被替代；替代后该快照进入终态，其发布历史随之冻结。
 func (s *Service) SupersedeSnapshot(id int64) error {
 	snap, err := s.snapshots.Get(id)
 	if err != nil {
 		return err
 	}
-	if snap.Status != model.SnapshotStatusPublished {
+	if !snap.Status.CanTransitionTo(model.SnapshotStatusSuperseded) {
 		return fmt.Errorf("%w: only published snapshots can be superseded", model.ErrConflict)
 	}
 	return s.snapshots.Supersede(id)

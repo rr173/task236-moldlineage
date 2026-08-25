@@ -112,12 +112,26 @@ const (
 	SnapshotStatusSuperseded SnapshotStatus = "superseded" // 替代
 )
 
-// IsFrozen 表示快照内容已不能再被覆盖。
+// IsFrozen 表示快照内容已不能再被覆盖：一旦发布（published）或被替代（superseded），
+// 其 published_at 与关系快照即冻结，禁止再次发布以保留同批次的发布历史。
 func (s SnapshotStatus) IsFrozen() bool {
-	return s == SnapshotStatusSuperseded
+	return s == SnapshotStatusPublished || s == SnapshotStatusSuperseded
 }
 
 // CanBeParent 表示快照是否还能作为新的草稿快照的父版本。
 func (s SnapshotStatus) CanBeParent() bool {
 	return s == SnapshotStatusDraft
+}
+
+// CanTransitionTo 判断快照状态能否沿发布生命周期前进。
+// 发布是单向的：只有草稿可发布；已发布可被替代为 superseded；superseded 为终态。
+func (s SnapshotStatus) CanTransitionTo(next SnapshotStatus) bool {
+	switch s {
+	case SnapshotStatusDraft:
+		return next == SnapshotStatusPublished
+	case SnapshotStatusPublished:
+		return next == SnapshotStatusSuperseded
+	default:
+		return false
+	}
 }

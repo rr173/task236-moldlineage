@@ -72,6 +72,10 @@ func (s *SnapshotStore) ListByBatch(batchID int64) ([]model.LineageSnapshot, err
 }
 
 // Publish 发布快照，并将同批次其它已发布快照标记为替代。
+//
+// 发布是单向的：一旦某个快照进入 published（或被后续发布替代为 superseded），
+// 其 published_at 即冻结，禁止再次发布，以保留同批次的发布历史。
+// 第一个 UPDATE 仅改写状态、保留 published_at，使被替代快照仍留有它的发布时间。
 func (s *SnapshotStore) Publish(id int64) error {
 	now := time.Now().UTC().Format(time.RFC3339)
 	tx, err := s.db.Begin()
@@ -82,7 +86,13 @@ func (s *SnapshotStore) Publish(id int64) error {
 	var batchID int64
 	var status string
 	if err := tx.QueryRow(`SELECT batch_id, status FROM lineage_snapshots WHERE id = ?`, id).Scan(&batchID, &status); err != nil {
+		if err == sql.ErrNoRows {
+			return model.ErrNotFound
+		}
 		return err
+	}
+	if !model.SnapshotStatus(status).CanTransitionTo(model.SnapshotStatusPublished) {
+		return model.ErrLocked
 	}
 	if _, err := tx.Exec(
 		`UPDATE lineage_snapshots SET status = ? WHERE batch_id = ? AND status = ?`,
